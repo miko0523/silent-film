@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>默片出片台</title>
+</head>
+<body style="background:#111">
+<!-- 无界面出片台：给 tools/filmstrip.py 这类后台脚本用。
+     window.SilentFilm.makeStrip(film) 出长胶卷；createRenderer(canvas).renderAt(film, t) 出单帧；
+     renderMusic(film) 离线出整部片配乐（tools/export_video.py 用）。 -->
+<script src="vendor/rough.js"></script>
+<script src="engine/core.js"></script>
+<script src="engine/elements.js"></script>
+<script src="engine/score.js"></script>
+<script src="engine/music.js"></script>
+<script src="engine/strip.js"></script>
+<script src="styles/parts.js"></script>
+<script src="styles/stickman.js"></script>
+<script src="styles/silhouette.js"></script>
+<script src="films/demo-park.js"></script>
+<script>window.__ready = true;</script>
+</body>
+</html>

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>元件总览</title>
+<style>
+  body { margin: 0; padding: 16px; background: #15120f; color: #efe6d4; font-family: "Songti SC", "Noto Serif CJK SC", serif; }
+  img { display: block; max-width: 100%; margin: 0 auto 24px; }
+</style>
+</head>
+<body>
+<!-- 元件总览：每种画风的每个元件、每个姿势各画一格（不加老胶片滤镜）；第二页是人的外貌（发型 × 衣服）。
+     浏览器直接打开就能看；tools/gallery.py 调 window.makeGallery(style)、window.makeLookGallery(style) 出 PNG。 -->
+<div id="out"></div>
+<script src="vendor/rough.js"></script>
+<script src="engine/core.js"></script>
+<script src="engine/elements.js"></script>
+<script src="styles/parts.js"></script>
+<script src="styles/stickman.js"></script>
+<script src="styles/silhouette.js"></script>
+<script>
+(function () {
+  const SF = SilentFilm;
+  const CELL_W = 240, CELL_H = 180, CAP = 34, COLS = 6, PAD = 12;
+  // 剪影元件是黑的，放在亮一点的月夜里才看得清；火柴人就放纸面上
+  const STAGE = { stickman: { background: 'paper' }, silhouette: { background: 'moonSky', bgParams: { moon: [400, 250], r: 300 } } };
+
+  function cells(style) {
+    const lib = SF.elements[style], out = [];
+    const order = ['background', 'character', 'animal', 'prop', 'scenery', 'effect'];
+    for (const kind of order) {
+      for (const name of Object.keys(lib)) {
+        if (lib[name].meta.kind !== kind) continue;
+        for (const pose of lib[name].meta.poses) out.push({ name, pose, meta: lib[name].meta });
+      }
+      // 角色拿道具：几个常用组合各画一格，看手和道具对不对得上
+      if (kind === 'character') {
+        for (const name of Object.keys(lib).filter(n => lib[n].meta.kind === 'character')) {
+          for (const [pose, hold] of [['walk', 'umbrella'], ['stand', 'balloon'], ['stand', 'flower'], ['walk', 'bag'], ['bow', 'hat']]) {
+            out.push({ name, pose, hold, meta: lib[name].meta });
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  // 返回 PNG 的 dataURL
+  window.makeGallery = function (style) {
+    const list = cells(style), rows = Math.ceil(list.length / COLS);
+    const page = document.createElement('canvas');
+    page.width = COLS * (CELL_W + PAD) + PAD; page.height = 70 + rows * (CELL_H + CAP + PAD);
+    const g = page.getContext('2d');
+    g.fillStyle = '#15120f'; g.fillRect(0, 0, page.width, page.height);
+    g.fillStyle = '#d8b36a'; g.font = `600 28px ${SF.FONT_SERIF}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(`元件总览 · ${style}（${list.length} 格）`, page.width / 2, 36);
+    const shot = document.createElement('canvas'), r = SF.createRenderer(shot);
+    list.forEach((c, i) => {
+      const x = PAD + (i % COLS) * (CELL_W + PAD), y = 70 + Math.floor(i / COLS) * (CELL_H + CAP + PAD);
+      const film = SF.previewFilm(style, c.name, c.pose, Object.assign({ hold: c.hold }, STAGE[style]));
+      r.renderAt(film, 0.8, { fade: false, fx: false });
+      g.drawImage(shot, x, y, CELL_W, CELL_H);
+      g.fillStyle = '#efe6d4'; g.font = `18px ${SF.FONT_SERIF}`;
+      g.fillText(`${c.name} · ${c.pose}${c.hold ? ' + ' + c.hold : ''}`, x + CELL_W / 2, y + CELL_H + CAP / 2);
+    });
+    return page.toDataURL('image/png');
+  };
+
+  // 外貌（look）：每种发型 × 每种衣服站着各一格，再挑几种组合各配 walk、run、fall、bow、sit
+  const LOOK_POSES = ['walk', 'run', 'fall', 'bow', 'sit'];
+  const LOOK_PICKS = [{ hair: 'long', outfit: 'skirt' }, { hair: 'ponytail', outfit: 'pants' },
+    { hair: 'twintails', outfit: 'dress' }, { hair: 'bun', outfit: 'dress' }, { hair: 'short', outfit: 'skirt' }];
+  function lookCells(style) {
+    const lib = SF.elements[style], out = [];
+    for (const name of Object.keys(lib).filter(n => lib[n].meta.params.includes('look'))) {
+      for (const outfit of SF.parts.LOOK.outfit) for (const hair of SF.parts.LOOK.hair) out.push({ name, pose: 'stand', look: { hair, outfit } });
+      for (const look of LOOK_PICKS) for (const pose of LOOK_POSES) out.push({ name, pose, look });
+    }
+    return out;
+  }
+
+  // 一页格子，返回 PNG 的 dataURL
+  function sheet(style, title, list, caption) {
+    const rows = Math.ceil(list.length / COLS);
+    const page = document.createElement('canvas');
+    page.width = COLS * (CELL_W + PAD) + PAD; page.height = 70 + rows * (CELL_H + CAP + PAD);
+    const g = page.getContext('2d');
+    g.fillStyle = '#15120f'; g.fillRect(0, 0, page.width, page.height);
+    g.fillStyle = '#d8b36a'; g.font = `600 28px ${SF.FONT_SERIF}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(`${title} · ${style}（${list.length} 格）`, page.width / 2, 36);
+    const shot = document.createElement('canvas'), r = SF.createRenderer(shot);
+    list.forEach((c, i) => {
+      const x = PAD + (i % COLS) * (CELL_W + PAD), y = 70 + Math.floor(i / COLS) * (CELL_H + CAP + PAD);
+      const film = SF.previewFilm(style, c.name, c.pose, Object.assign({ hold: c.hold, look: c.look }, STAGE[style]));
+      r.renderAt(film, 0.8, { fade: false, fx: false });
+      g.drawImage(shot, x, y, CELL_W, CELL_H);
+      const text = caption(c);
+      g.fillStyle = '#efe6d4'; g.font = `${text.length > 24 ? 15 : 18}px ${SF.FONT_SERIF}`;   // 长说明缩小字，不挤到隔壁格
+      g.fillText(text, x + CELL_W / 2, y + CELL_H + CAP / 2);
+    });
+    return page.toDataURL('image/png');
+  }
+  window.makeLookGallery = style => sheet(style, '外貌总览', lookCells(style),
+    c => `${c.name} · ${c.look.hair}+${c.look.outfit}${c.pose === 'stand' ? '' : ' · ' + c.pose}`);
+
+  const out = document.getElementById('out');
+  for (const style of Object.keys(SF.elements)) {
+    for (const make of [window.makeGallery, window.makeLookGallery]) {
+      const img = document.createElement('img'); img.src = make(style); out.appendChild(img);
+    }
+  }
+  window.__ready = true;
+})();
+</script>
+</body>
+</html>

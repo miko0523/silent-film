@@ -1,0 +1,5 @@
+# 出长胶卷和跑回归测试用。放映厅本身只要浏览器，不用装这些。
+playwright==1.65.2
+pytest>=8
+Pillow>=10  # 测试里比对抽帧
+# 装完还要：python -m playwright install chromium（或者本机有 Chrome，filmstrip.py 会退到它）
