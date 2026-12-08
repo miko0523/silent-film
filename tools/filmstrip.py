@@ -19,13 +19,23 @@ from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
+# 渲染只读本地文件，用不着网：剧本是 JS、在浏览器里真跑，所以把浏览器的网整个掐掉——
+# 所有请求走一个不存在的代理（连本机回环也不例外），域名一律解析失败，WebRTC 不许绕开代理。
+OFFLINE_ARGS = [
+    "--proxy-server=http://127.0.0.1:9",
+    "--proxy-bypass-list=<-loopback>",
+    "--host-resolver-rules=MAP * ~NOTFOUND",
+    "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+]
+
+
 def launch(p):
-    """先用 playwright 自带 chromium，没装就用系统 Chrome。"""
+    """先用 playwright 自带 chromium，没装就用系统 Chrome。两种都断网启动。"""
     try:
-        return p.chromium.launch()
+        return p.chromium.launch(args=OFFLINE_ARGS)
     except Exception as first:  # noqa: BLE001
         try:
-            return p.chromium.launch(channel="chrome")
+            return p.chromium.launch(channel="chrome", args=OFFLINE_ARGS)
         except Exception:  # noqa: BLE001
             raise first from None
 

@@ -58,6 +58,44 @@ def test_filmstrip_rejects_a_key_that_escapes_the_out_dir(tmp_path):
     assert not list(tmp_path.glob("escaped*"))
 
 
+def test_browser_has_no_network():
+    """剧本在浏览器里真跑：连本机起的 HTTP 服务都要收不到它的请求（按服务端收没收到判，不靠 fetch 报错）。"""
+    import http.server
+    import threading
+
+    from playwright.sync_api import sync_playwright
+
+    sys.path.insert(0, str(ROOT / "tools"))
+    from filmstrip import launch
+
+    hits = []
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            hits.append(self.path)
+            self.send_response(204)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    srv = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{srv.server_address[1]}/probe"
+    try:
+        with sync_playwright() as p:
+            browser = launch(p)
+            page = browser.new_page()
+            page.goto((ROOT / "render.html").as_uri())
+            page.evaluate("u => fetch(u, {mode: 'no-cors'}).catch(() => null)", url)
+            page.evaluate("u => { const i = new Image(); i.src = u + '-img'; }", url)
+            page.wait_for_timeout(800)
+            browser.close()
+    finally:
+        srv.shutdown()
+    assert hits == []
+
+
 def test_filmstrip_takes_an_already_registered_film_file(tmp_path):
     """文件里的片子已经登记在 html 里（比如 films/demo-park.js）也能直接给文件。"""
     r = run("tools/filmstrip.py", "films/demo-park.js", "--out", str(tmp_path))
